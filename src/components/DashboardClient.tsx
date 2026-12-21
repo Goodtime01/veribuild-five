@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import NaijaStates from 'naija-state-local-government';
 import { authClient } from '@/lib/auth-client';
 import { SitePinMap } from '@/components/SitePinMap';
 import {
@@ -14,6 +15,38 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
+const INTERNATIONAL_HUBS: Record<string, { label: string; cities: Record<string, { lat: number; lng: number }> }> = {
+  Ghana: {
+    label: 'Ghana',
+    cities: {
+      'Accra (East Legon)': { lat: 5.635, lng: -0.155 },
+      'Accra (Tema)': { lat: 5.6698, lng: -0.0166 },
+      Kumasi: { lat: 6.6885, lng: -1.6244 },
+    },
+  },
+  Kenya: {
+    label: 'Kenya',
+    cities: {
+      'Nairobi (Kilimani)': { lat: -1.2896, lng: 36.783 },
+      'Nairobi (Westlands)': { lat: -1.2673, lng: 36.811 },
+      Mombasa: { lat: -4.0435, lng: 39.6682 },
+    },
+  },
+  Rwanda: {
+    label: 'Rwanda',
+    cities: {
+      'Kigali (Nyarutarama)': { lat: -1.9441, lng: 30.104 },
+      'Kigali (Kicukiro)': { lat: -1.984, lng: 30.108 },
+    },
+  },
+  Global: {
+    label: 'Other / Global Custom Pin',
+    cities: {
+      'Custom Map Location': { lat: 6.5244, lng: 3.3792 },
+    },
+  },
+};
+
 export function DashboardClient({
   user,
   initialProjects,
@@ -24,35 +57,86 @@ export function DashboardClient({
   initialMilestones: any[];
 }) {
   const router = useRouter();
-  const [title, setTitle] = useState('4-Bedroom Duplex in Lekki Phase 1');
-  const [city, setCity] = useState('Lagos (Lekki)');
-  const [address, setAddress] = useState('Plot 14, Admiralty Way, Lekki');
+  const allNaijaStates = useMemo(() => NaijaStates.states(), []);
+
+  const [country, setCountry] = useState<'Nigeria' | 'Ghana' | 'Kenya' | 'Rwanda' | 'Global'>('Nigeria');
+  const [selectedState, setSelectedState] = useState('Akwa Ibom');
+  const availableLgas = useMemo(() => {
+    if (country !== 'Nigeria') return Object.keys(INTERNATIONAL_HUBS[country].cities);
+    return NaijaStates.lgas(selectedState)?.lgas ?? [];
+  }, [country, selectedState]);
+
+  const [selectedLga, setSelectedLga] = useState('Uyo');
+  const [title, setTitle] = useState('4-Bedroom Duplex Project');
+  const [address, setAddress] = useState('Plot 14, Shelter Afrique Estate');
   const [tier, setTier] = useState<'basic_2_5' | 'pro_4_0' | 'vip_6_0' | 'co_building_estate'>('pro_4_0');
-  const [siteLat, setSiteLat] = useState(6.4474);
-  const [siteLng, setSiteLng] = useState(3.4723);
-  const [budget, setBudget] = useState(85000000);
+  const [siteLat, setSiteLat] = useState(5.0377);
+  const [siteLng, setSiteLng] = useState(7.9128);
+  const [budget, setBudget] = useState(65000000);
   const [creating, setCreating] = useState(false);
   const [projectFeedback, setProjectFeedback] = useState('');
 
-  const [estPrompt, setEstPrompt] = useState('4-bedroom duplex in Lekki');
-  const [estCity, setEstCity] = useState<'Lagos (Lekki)' | 'Abuja' | 'Uyo'>('Lagos (Lekki)');
+  const [estPrompt, setEstPrompt] = useState('4-bedroom duplex');
   const [estResult, setEstResult] = useState<any>(null);
   const [estimating, setEstimating] = useState(false);
 
-  const cityCoords: Record<string, { lat: number; lng: number }> = {
-    'Lagos (Lekki)': { lat: 6.4474, lng: 3.4723 },
-    Abuja: { lat: 9.0765, lng: 7.3986 },
-    Uyo: { lat: 5.0377, lng: 7.9128 },
-  };
+  async function flyMapToLocation(queryText: string) {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(queryText)}`
+      );
+      const data = await res.json();
+      if (data?.[0]) {
+        setSiteLat(Number(Number(data[0].lat).toFixed(6)));
+        setSiteLng(Number(Number(data[0].lon).toFixed(6)));
+      }
+    } catch {
+      // Keep current pin if offline
+    }
+  }
 
-  function handleCityChange(selectedCity: string) {
-    setCity(selectedCity);
-    const coords = cityCoords[selectedCity];
-    if (coords) {
+  function handleCountryChange(newCountry: typeof country) {
+    setCountry(newCountry);
+    if (newCountry === 'Nigeria') {
+      const lgas = NaijaStates.lgas('Lagos')?.lgas ?? ['Eti Osa'];
+      setSelectedState('Lagos');
+      setSelectedLga(lgas[0]);
+      flyMapToLocation(`${lgas[0]}, Lagos, Nigeria`);
+    } else {
+      const firstCity = Object.keys(INTERNATIONAL_HUBS[newCountry].cities)[0];
+      const coords = INTERNATIONAL_HUBS[newCountry].cities[firstCity];
+      setSelectedState(newCountry);
+      setSelectedLga(firstCity);
       setSiteLat(coords.lat);
       setSiteLng(coords.lng);
     }
   }
+
+  function handleStateChange(newState: string) {
+    setSelectedState(newState);
+    const lgas = NaijaStates.lgas(newState)?.lgas ?? [];
+    const firstLga = lgas[0] ?? '';
+    setSelectedLga(firstLga);
+    flyMapToLocation(`${firstLga}, ${newState}, Nigeria`);
+  }
+
+  function handleLgaChange(newLga: string) {
+    setSelectedLga(newLga);
+    if (country === 'Nigeria') {
+      flyMapToLocation(`${newLga}, ${selectedState}, Nigeria`);
+    } else {
+      const coords = INTERNATIONAL_HUBS[country].cities[newLga];
+      if (coords) {
+        setSiteLat(coords.lat);
+        setSiteLng(coords.lng);
+      }
+    }
+  }
+
+  const fullLocationLabel =
+    country === 'Nigeria'
+      ? `${selectedLga}, ${selectedState}, Nigeria`
+      : `${selectedLga}, ${country}`;
 
   async function createProject(e: React.FormEvent) {
     e.preventDefault();
@@ -64,7 +148,7 @@ export function DashboardClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title,
-          city,
+          city: fullLocationLabel,
           address,
           siteLat,
           siteLng,
@@ -90,7 +174,7 @@ export function DashboardClient({
       const res = await fetch('/api/estimator', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: estPrompt, city: estCity }),
+        body: JSON.stringify({ prompt: estPrompt, location: fullLocationLabel }),
       });
       setEstResult(await res.json());
     } finally {
@@ -106,7 +190,7 @@ export function DashboardClient({
   const activeProject = initialProjects[0];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-6 py-10 text-slate-100">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 text-slate-100">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-6">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
@@ -124,30 +208,72 @@ export function DashboardClient({
         </button>
       </header>
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
         <h2 className="flex items-center gap-2 text-lg font-bold">
           <PlusCircle className="h-5 w-5 text-emerald-400" />
-          Pin Your Building Plot &amp; Lock 5 Escrow Milestones
+          Pin Any Plot (All 774 Nigerian LGAs &amp; Beyond)
         </h2>
 
         <form onSubmit={createProject} className="mt-4 space-y-4">
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <select
+              value={country}
+              onChange={(e) => handleCountryChange(e.target.value as typeof country)}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+            >
+              <option value="Nigeria">Nigeria (All 36 States + FCT)</option>
+              <option value="Ghana">Ghana</option>
+              <option value="Kenya">Kenya</option>
+              <option value="Rwanda">Rwanda</option>
+              <option value="Global">Other / Global</option>
+            </select>
+
+            {country === 'Nigeria' ? (
+              <select
+                value={selectedState}
+                onChange={(e) => handleStateChange(e.target.value)}
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+              >
+                {allNaijaStates.map((st) => (
+                  <option key={st} value={st}>
+                    {st} State
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-400">
+                {INTERNATIONAL_HUBS[country].label}
+              </div>
+            )}
+
+            <select
+              value={selectedLga}
+              onChange={(e) => handleLgaChange(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+            >
+              {availableLgas.map((lga) => (
+                <option key={lga} value={lga}>
+                  {lga}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
             <input
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm sm:col-span-2"
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
               placeholder="Project Title"
             />
-            <select
-              value={city}
-              onChange={(e) => handleCityChange(e.target.value)}
+            <input
+              required
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
               className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-            >
-              <option value="Lagos (Lekki)">Lagos (Lekki)</option>
-              <option value="Abuja">Abuja</option>
-              <option value="Uyo">Uyo</option>
-            </select>
+              placeholder="Street / Community / Estate"
+            />
             <input
               required
               type="number"
@@ -158,14 +284,7 @@ export function DashboardClient({
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-4">
-            <input
-              required
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm sm:col-span-2"
-              placeholder="Plot Address / Estate Name"
-            />
+          <div className="grid gap-3 sm:grid-cols-2">
             <select
               value={tier}
               onChange={(e) => setTier(e.target.value as typeof tier)}
@@ -177,7 +296,7 @@ export function DashboardClient({
               <option value="co_building_estate">Co-Building Estate (10% fee)</option>
             </select>
             <div className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-400 flex items-center">
-              Pin: {siteLat}, {siteLng}
+              Selected Area: {fullLocationLabel}
             </div>
           </div>
 
@@ -207,7 +326,7 @@ export function DashboardClient({
       </section>
 
       {activeProject && (
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-5">
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs uppercase font-semibold text-emerald-400">
@@ -265,26 +384,17 @@ export function DashboardClient({
         </section>
       )}
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
         <h2 className="flex items-center gap-2 text-lg font-bold">
           <Calculator className="h-5 w-5 text-sky-400" />
-          AI Cost Estimator (Grounded in Live Neon Prices)
+          AI Cost Estimator ({fullLocationLabel})
         </h2>
         <form onSubmit={runEstimator} className="mt-4 flex flex-col gap-3 sm:flex-row">
-          <select
-            value={estCity}
-            onChange={(e) => setEstCity(e.target.value as typeof estCity)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-          >
-            <option value="Lagos (Lekki)">Lagos (Lekki)</option>
-            <option value="Abuja">Abuja</option>
-            <option value="Uyo">Uyo</option>
-          </select>
           <input
             value={estPrompt}
             onChange={(e) => setEstPrompt(e.target.value)}
             className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-            placeholder="e.g. 4-bedroom duplex in Lekki"
+            placeholder="e.g. 4-bedroom duplex in Eket"
           />
           <button
             disabled={estimating}
@@ -297,7 +407,7 @@ export function DashboardClient({
         {estResult?.total_ngn && (
           <div className="mt-5 space-y-3">
             <div className="rounded-xl bg-slate-950 p-4">
-              <div className="text-xs text-slate-400">Realistic Total ({estResult.city})</div>
+              <div className="text-xs text-slate-400">Realistic Total ({estResult.location})</div>
               <div className="text-2xl font-bold text-emerald-400">
                 ₦{Number(estResult.total_ngn).toLocaleString()}
               </div>
