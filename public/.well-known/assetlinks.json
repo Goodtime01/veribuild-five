@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.veribuild.twa",
+        "sha256_cert_fingerprints": ["36:AA:21:35:E3:F5:61:FC:81:36:CB:DB:BB:85:01:A7:FC:EB:77:6C:AD:9C:26:32:DE:97:1E:FC:BA:5A:36:90"]
+      }
+    }]
