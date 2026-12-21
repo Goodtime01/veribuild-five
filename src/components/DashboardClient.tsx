@@ -15,7 +15,10 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
-const INTERNATIONAL_HUBS: Record<string, { label: string; cities: Record<string, { lat: number; lng: number }> }> = {
+const INTERNATIONAL_HUBS: Record<
+  string,
+  { label: string; cities: Record<string, { lat: number; lng: number }> }
+> = {
   Ghana: {
     label: 'Ghana',
     cities: {
@@ -59,7 +62,9 @@ export function DashboardClient({
   const router = useRouter();
   const allNaijaStates = useMemo(() => NaijaStates.states(), []);
 
-  const [country, setCountry] = useState<'Nigeria' | 'Ghana' | 'Kenya' | 'Rwanda' | 'Global'>('Nigeria');
+  const [country, setCountry] = useState<'Nigeria' | 'Ghana' | 'Kenya' | 'Rwanda' | 'Global'>(
+    'Nigeria'
+  );
   const [selectedState, setSelectedState] = useState('Akwa Ibom');
   const availableLgas = useMemo(() => {
     if (country !== 'Nigeria') return Object.keys(INTERNATIONAL_HUBS[country].cities);
@@ -69,7 +74,9 @@ export function DashboardClient({
   const [selectedLga, setSelectedLga] = useState('Uyo');
   const [title, setTitle] = useState('4-Bedroom Duplex Project');
   const [address, setAddress] = useState('Plot 14, Shelter Afrique Estate');
-  const [tier, setTier] = useState<'basic_2_5' | 'pro_4_0' | 'vip_6_0' | 'co_building_estate'>('pro_4_0');
+  const [tier, setTier] = useState<'basic_2_5' | 'pro_4_0' | 'vip_6_0' | 'co_building_estate'>(
+    'pro_4_0'
+  );
   const [siteLat, setSiteLat] = useState(5.0377);
   const [siteLng, setSiteLng] = useState(7.9128);
   const [budget, setBudget] = useState(65000000);
@@ -83,7 +90,9 @@ export function DashboardClient({
   async function flyMapToLocation(queryText: string) {
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(queryText)}`
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(
+          queryText
+        )}`
       );
       const data = await res.json();
       if (data?.[0]) {
@@ -91,7 +100,7 @@ export function DashboardClient({
         setSiteLng(Number(Number(data[0].lon).toFixed(6)));
       }
     } catch {
-      // Keep current pin if offline
+      // Keep current coordinates if offline
     }
   }
 
