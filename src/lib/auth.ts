@@ -16,6 +16,15 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  advanced: {
+    ipAddress: {
+      ipAddressHeaders: ['x-forwarded-for', 'x-real-ip'],
+    },
+  },
+  rateLimit: {
+    window: 60, // 60 seconds
+    max: 100,   // allow up to 100 auth requests per minute per real user IP
+  },
   user: {
     additionalFields: {
       role: {
