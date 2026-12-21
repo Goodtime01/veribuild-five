@@ -8,13 +8,19 @@ const QuerySchema = z.object({
   location: z.string().min(2).default('Nigeria - Lagos - Eti Osa'),
 });
 
-// Regional haulage & labor index compared to Lagos baseline
 function getRegionalMultiplier(location: string): number {
   const loc = location.toLowerCase();
   if (loc.includes('lagos') || loc.includes('abuja') || loc.includes('fct')) return 1.05;
-  if (loc.includes('rivers') || loc.includes('akwa ibom') || loc.includes('delta') || loc.includes('bayelsa')) return 1.0;
+  if (
+    loc.includes('rivers') ||
+    loc.includes('akwa ibom') ||
+    loc.includes('delta') ||
+    loc.includes('bayelsa')
+  ) {
+    return 1.0;
+  }
   if (loc.includes('ghana') || loc.includes('kenya') || loc.includes('rwanda')) return 1.08;
-  return 0.92; // Other Nigerian states often have lower land-prep & sand/labor costs
+  return 0.92;
 }
 
 export async function POST(req: Request) {
@@ -30,7 +36,8 @@ export async function POST(req: Request) {
     const lower = prompt.toLowerCase();
     const bedroomMatch = lower.match(/(\d+)\s*-?\s*bed/);
     const bedrooms = bedroomMatch ? Math.min(Math.max(Number(bedroomMatch[1]), 1), 10) : 4;
-    const isDuplex = lower.includes('duplex') || lower.includes('storey') || lower.includes('terrace');
+    const isDuplex =
+      lower.includes('duplex') || lower.includes('storey') || lower.includes('terrace');
     const scale = (bedrooms / 4) * (isDuplex ? 1.45 : 1.0);
     const regionalFactor = getRegionalMultiplier(location);
 
