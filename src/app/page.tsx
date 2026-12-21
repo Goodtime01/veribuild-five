@@ -7,7 +7,23 @@ import { ShieldCheck, MapPin, Video, HardHat } from 'lucide-react';
 
 async function LiveMaterialPrices() {
   await connection();
-  const prices = await db.select().from(materialPrices);
+  let prices: (typeof materialPrices.$inferSelect)[] = [];
+  let dbError = '';
+
+  try {
+    prices = await db.select().from(materialPrices);
+  } catch (err: any) {
+    console.error('Neon DB error:', err?.cause ?? err);
+    dbError = err?.cause?.message || err?.message || 'Could not reach database';
+  }
+
+  if (dbError) {
+    return (
+      <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
+        Database status: {dbError}
+      </div>
+    );
+  }
 
   return (
     <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
