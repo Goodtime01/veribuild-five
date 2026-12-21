@@ -1,9 +1,11 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { nextCookies } from 'better-auth/next-js';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
 
 export const auth = betterAuth({
+  baseURL: process.env.BETTER_AUTH_URL,
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema,
@@ -16,14 +18,8 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
-  advanced: {
-    ipAddress: {
-      ipAddressHeaders: ['x-forwarded-for', 'x-real-ip'],
-    },
-  },
   rateLimit: {
-    window: 60, // 60 seconds
-    max: 100,   // allow up to 100 auth requests per minute per real user IP
+    enabled: false,
   },
   user: {
     additionalFields: {
@@ -33,4 +29,5 @@ export const auth = betterAuth({
       },
     },
   },
+  plugins: [nextCookies()],
 });
