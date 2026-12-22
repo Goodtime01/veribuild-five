@@ -10,6 +10,7 @@ import { CostEstimatorBox } from '@/components/CostEstimatorBox';
 import { MarketplaceTab } from '@/components/MarketplaceTab';
 import { LandVerificationTab } from '@/components/LandVerificationTab';
 import { HeavenAngelsTab } from '@/components/HeavenAngelsTab';
+import { ContractorsAndCctvTab } from '@/components/ContractorsAndCctvTab';
 import {
   PlusCircle,
   Lock,
@@ -66,6 +67,8 @@ export function DashboardClient({
   landChecks = [],
   impactEntries = [],
   marketOrders = [],
+  contractors = [],
+  cameras = [],
 }: {
   user: { name: string; email: string; role?: string };
   initialProjects: any[];
@@ -75,9 +78,13 @@ export function DashboardClient({
   landChecks?: any[];
   impactEntries?: any[];
   marketOrders?: any[];
+  contractors?: any[];
+  cameras?: any[];
 }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'escrow' | 'marketplace' | 'land' | 'heaven'>('escrow');
+  const [activeTab, setActiveTab] = useState<
+    'escrow' | 'marketplace' | 'land' | 'heaven' | 'contractors'
+  >('escrow');
   const allNaijaStates = useMemo(() => NaijaStates.states(), []);
 
   const [country, setCountry] = useState<'Nigeria' | 'Ghana' | 'Kenya' | 'Rwanda' | 'Global'>('Nigeria');
@@ -262,9 +269,10 @@ export function DashboardClient({
       <nav className="flex flex-wrap gap-2">
         {[
           { id: 'escrow', label: 'Escrow & Proofs' },
+          { id: 'contractors', label: 'Contractors & CCTV' },
           { id: 'marketplace', label: 'Material Marketplace' },
-          { id: 'land', label: 'Land Verification ($99/$199)' },
-          { id: 'heaven', label: 'Heaven & Angels Ledger' },
+          { id: 'land', label: 'Land Check ($99/$199)' },
+          { id: 'heaven', label: 'Heaven & Angels' },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -393,7 +401,6 @@ export function DashboardClient({
             </form>
           </section>
 
-
 {activeProject && (
             <section className="space-y-5 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -408,16 +415,10 @@ export function DashboardClient({
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <button
-                    onClick={() =>
-                      startPaystackCheckout({
-                        kind: 'subscription',
-                        plan: 'solar_cctv_15',
-                        amountNgn: 24000,
-                      })
-                    }
+                    onClick={() => setActiveTab('contractors')}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-sky-600 px-3 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-950"
                   >
-                    <Video className="h-3.5 w-3.5" /> Rent Solar CCTV ($15/mo)
+                    <Video className="h-3.5 w-3.5" /> View Solar CCTV
                   </button>
                   <div className="text-right">
                     <div className="text-xs text-slate-400">Escrow Held</div>
@@ -518,6 +519,16 @@ export function DashboardClient({
 
           <CostEstimatorBox locationLabel={fullLocationLabel} />
         </div>
+      )}
+
+      {activeTab === 'contractors' && (
+        <ContractorsAndCctvTab
+          contractors={contractors}
+          cameras={cameras}
+          activeProjectId={activeProject?.id}
+          onCheckout={startPaystackCheckout}
+          onMessage={setActionMsg}
+        />
       )}
 
       {activeTab === 'marketplace' && (
