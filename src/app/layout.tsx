@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: 'VeriBuild Africa — Escrow-Protected Remote Construction',
   description:
     'No Video Proof = No Money. Build safely across all 774 LGAs in Nigeria, Ghana, Kenya & Rwanda.',
+  manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
