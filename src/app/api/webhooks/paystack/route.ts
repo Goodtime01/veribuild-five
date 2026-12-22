@@ -12,7 +12,6 @@ function isValidPaystackSignature(rawBody: string, signature: string | null): bo
     .createHmac('sha512', process.env.PAYSTACK_SECRET_KEY)
     .update(rawBody)
     .digest('hex');
-
   const sigBuf = Buffer.from(signature, 'utf8');
   const expBuf = Buffer.from(expected, 'utf8');
   return sigBuf.length === expBuf.length && crypto.timingSafeEqual(expBuf, sigBuf);
@@ -31,10 +30,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ received: true });
   }
 
-  const ref = event.data?.reference as string;
+  const ref = String(event.data?.reference ?? '');
   const meta = event.data?.metadata ?? {};
 
-  // Idempotency check so Paystack retries don't double-credit
   const existing = await db
     .select({ id: escrowLedger.id })
     .from(escrowLedger)
@@ -85,19 +83,19 @@ export async function POST(req: Request) {
   } else if (meta.kind === 'subscription' && meta.userId && meta.plan) {
     await db
       .update(user)
-      .set({ subscriptionTier: meta.plan })
-      .where(eq(user.id, meta.userId));
+      .set({ subscriptionTier: String(meta.plan) })
+      .where(eq(user.id, String(meta.userId)));
 
     await db.insert(escrowLedger).values({
       entryType: 'platform_fee',
       amountMinor: Number(event.data.amount ?? 0),
       externalRef: ref,
-      metadata: { plan: meta.plan, userId: meta.userId },
+      metadata: { kind: 'subscription', plan: meta.plan, userId: meta.userId },
     });
   } else if (meta.kind === 'land_verification' && meta.userId) {
     await db.insert(landVerifications).values({
-      requesterId: meta.userId,
-      city: String(meta.city ?? 'Lagos'),
+      requesterId: String(meta.userId),
+      city: String(meta.city ?? 'Nigeria'),
       packageUsd: Number(meta.packageUsd ?? 99),
       status: 'paid_in_progress',
     });
@@ -106,7 +104,21 @@ export async function POST(req: Request) {
       entryType: 'platform_fee',
       amountMinor: Number(event.data.amount ?? 0),
       externalRef: ref,
-      metadata: { kind: 'land_verification', city: meta.city },
+      metadata: { kind: 'land_verification', city: meta.city, packageUsd: meta.packageUsd },
+    });
+  } else if (meta.kind === 'marketplace_order') {
+    await db.insert(escrowLedger).values({
+      projectId: meta.projectId || null,
+      entryType: 'marketplace_order',
+      amountMinor: Number(event.data.amount ?? 0),
+      externalRef: ref,
+      metadata: {
+        userId: meta.userId,
+        itemName: meta.itemName,
+        quantity: meta.quantity,
+        deliveryAddress: meta.deliveryAddress,
+        status: 'escrowed_awaiting_delivery_proof',
+      },
     });
   }
 
