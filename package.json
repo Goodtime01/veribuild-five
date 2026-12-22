@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
+    "@vercel/blob": "^1.1.0",
     "better-auth": "^1.4.0",
     "drizzle-orm": "^0.45.0",
     "leaflet": "^1.9.4",
