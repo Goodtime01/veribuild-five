@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
 import { eq, desc, asc } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { db } from '@/db';
@@ -9,7 +9,23 @@ import { DashboardClient } from '@/components/DashboardClient';
 
 async function DashboardLoader() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect('/login');
+
+  if (!session) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center text-slate-100">
+        <h1 className="text-2xl font-bold">Sign in to access your Escrow Vault</h1>
+        <p className="mt-2 text-sm text-slate-400">
+          Your projects, satellite plot pins, and milestone proofs are protected.
+        </p>
+        <Link
+          href="/login"
+          className="mt-6 rounded-lg bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-500"
+        >
+          Go to Login / Sign Up
+        </Link>
+      </div>
+    );
+  }
 
   const userProjects = await db
     .select()
