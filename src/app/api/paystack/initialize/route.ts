@@ -5,13 +5,7 @@ import { eq } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { db } from '@/db';
 import { milestones, projects } from '@/db/schema';
-
-const TIER_FEE_BPS: Record<string, number> = {
-  basic_2_5: 250,
-  pro_4_0: 400,
-  vip_6_0: 600,
-  co_building_estate: 1000,
-};
+import { TIER_FEE_BPS } from '@/lib/penalty-engine';
 
 const InitSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -29,11 +23,26 @@ const InitSchema = z.discriminatedUnion('kind', [
     packageUsd: z.union([z.literal(99), z.literal(199)]),
     amountNgn: z.number().positive(),
   }),
+  z.object({
+    kind: z.literal('marketplace_order'),
+    projectId: z.string().uuid().optional(),
+    itemName: z.string().min(2),
+    quantity: z.number().int().positive(),
+    deliveryAddress: z.string().min(4),
+    amountNgn: z.number().positive(),
+  }),
 ]);
 
 export async function POST(req: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  if (!process.env.PAYSTACK_SECRET_KEY) {
+    return NextResponse.json(
+      { error: 'PAYSTACK_SECRET_KEY is missing in Vercel Environment Variables.' },
+      { status: 500 }
+    );
+  }
 
   const body = InitSchema.parse(await req.json());
   const reference = `VB_${Date.now()}_${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
@@ -46,14 +55,12 @@ export async function POST(req: Request) {
       .select()
       .from(milestones)
       .where(eq(milestones.id, body.milestoneId));
-
     if (!milestone) return NextResponse.json({ error: 'Milestone not found' }, { status: 404 });
 
     const [project] = await db
       .select()
       .from(projects)
       .where(eq(projects.id, milestone.projectId));
-
     if (!project || project.ownerId !== session.user.id) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
@@ -61,7 +68,6 @@ export async function POST(req: Request) {
     const feeBps = TIER_FEE_BPS[project.tier] ?? 400;
     const feeMinor = Math.round((milestone.amountMinor * feeBps) / 10_000);
     amountMinor = milestone.amountMinor + feeMinor;
-
     metadata = {
       ...metadata,
       projectId: project.id,
@@ -72,11 +78,21 @@ export async function POST(req: Request) {
   } else if (body.kind === 'subscription') {
     amountMinor = Math.round(body.amountNgn * 100);
     metadata = { ...metadata, plan: body.plan };
-  } else {
+  } else if (body.kind === 'land_verification') {
     amountMinor = Math.round(body.amountNgn * 100);
     metadata = { ...metadata, city: body.city, packageUsd: body.packageUsd };
+  } else {
+    amountMinor = Math.round(body.amountNgn * 100);
+    metadata = {
+      ...metadata,
+      projectId: body.projectId ?? null,
+      itemName: body.itemName,
+      quantity: body.quantity,
+      deliveryAddress: body.deliveryAddress,
+    };
   }
 
+  const origin = process.env.NEXT_PUBLIC_APP_URL || 'https://big-builder.vercel.app';
   const res = await fetch('https://api.paystack.co/transaction/initialize', {
     method: 'POST',
     headers: {
@@ -88,7 +104,7 @@ export async function POST(req: Request) {
       amount: amountMinor,
       currency: 'NGN',
       reference,
-      callback_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard?payment=success`,
+      callback_url: `${origin}/dashboard?payment=success`,
       channels: ['card', 'bank', 'bank_transfer', 'ussd', 'mobile_money'],
       metadata,
     }),
