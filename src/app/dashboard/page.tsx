@@ -1,10 +1,17 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { headers } from 'next/headers';
-import { eq, desc, asc } from 'drizzle-orm';
+import { eq, desc, asc, inArray } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { db } from '@/db';
-import { projects, milestones } from '@/db/schema';
+import {
+  projects,
+  milestones,
+  milestoneProofs,
+  materialPrices,
+  landVerifications,
+  escrowLedger,
+} from '@/db/schema';
 import { DashboardClient } from '@/components/DashboardClient';
 
 async function DashboardLoader() {
@@ -27,11 +34,31 @@ async function DashboardLoader() {
     );
   }
 
-  const userProjects = await db
-    .select()
-    .from(projects)
-    .where(eq(projects.ownerId, session.user.id))
-    .orderBy(desc(projects.createdAt));
+  const [userProjects, prices, landChecks, impactEntries, marketOrders] = await Promise.all([
+    db
+      .select()
+      .from(projects)
+      .where(eq(projects.ownerId, session.user.id))
+      .orderBy(desc(projects.createdAt)),
+    db.select().from(materialPrices),
+    db
+      .select()
+      .from(landVerifications)
+      .where(eq(landVerifications.requesterId, session.user.id))
+      .orderBy(desc(landVerifications.createdAt)),
+    db
+      .select()
+      .from(escrowLedger)
+      .where(eq(escrowLedger.entryType, 'tithe_community_impact'))
+      .orderBy(desc(escrowLedger.createdAt))
+      .limit(10),
+    db
+      .select()
+      .from(escrowLedger)
+      .where(eq(escrowLedger.entryType, 'marketplace_order'))
+      .orderBy(desc(escrowLedger.createdAt))
+      .limit(10),
+  ]);
 
   const projectMilestones = userProjects[0]
     ? await db
@@ -41,11 +68,25 @@ async function DashboardLoader() {
         .orderBy(asc(milestones.sequenceOrder))
     : [];
 
+  const milestoneIds = projectMilestones.map((m) => m.id);
+  const projectProofs =
+    milestoneIds.length > 0
+      ? await db
+          .select()
+          .from(milestoneProofs)
+          .where(inArray(milestoneProofs.milestoneId, milestoneIds))
+      : [];
+
   return (
     <DashboardClient
       user={session.user}
       initialProjects={userProjects}
       initialMilestones={projectMilestones}
+      initialProofs={projectProofs}
+      materialPrices={prices}
+      landChecks={landChecks}
+      impactEntries={impactEntries}
+      marketOrders={marketOrders}
     />
   );
 }
