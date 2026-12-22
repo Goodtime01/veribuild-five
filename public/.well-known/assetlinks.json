@@ -1,8 +1,8 @@
 [{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.onrender.veribuild.twa",
-        "sha256_cert_fingerprints": ["36:AA:21:35:E3:F5:61:FC:81:36:CB:DB:BB:85:01:A7:FC:EB:77:6C:AD:9C:26:32:DE:97:1E:FC:BA:5A:36:90"]
-      }
-    }]
+"relation": ["delegate_permission/common.handle_all_urls"],
+"target": {
+"namespace": "android_app",
+"package_name": "com.onrender.veribuild.twa",
+"sha256_cert_fingerprints": ["BC:B6:29:53:21:30:F4:89:B6:33:85:F6:28:B3:C7:2F:02:F2:DF:D5:7A:8B:31:3A:7C:88:85:D0:34:D7:00:72"]
+}
+}]
