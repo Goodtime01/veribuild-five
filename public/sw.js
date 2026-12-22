@@ -1,4 +1,4 @@
-const CACHE_NAME = 'veribuild-v1';
+const CACHE_NAME = 'veribuild-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
